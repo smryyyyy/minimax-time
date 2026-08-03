@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 配置文件（含真实 token）
+config.toml
+monitor.pid
+
+# 运行产物
+monitor.log
+monitor_err.log
+_test_in.txt
+*.tmp
+
+# IDE / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
