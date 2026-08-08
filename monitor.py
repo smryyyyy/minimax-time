@@ -249,12 +249,12 @@ class Monitor(QWidget):
         self._drag_pos: QPoint | None = None
         self._countdown = {"5h": 0, "week": 0}
         # 主人要求：默认可拖（不穿透），锁定后钉死不可拖
-        self._on_top = False           # 默认不置顶
-        self._locked = False           # 默认未钉死（可拖）
+        self._on_top = False           # 默认不置顶（置底）
+        self._locked = True            # 默认钉死位置（鼠标穿透）
 
         self.setWindowTitle("MiniMax 用量")
         # 默认：置底（仅高于桌面）+ 可拖（不穿透）
-        self._apply_top_flag(False, False)
+        self._apply_top_flag(False, True)
         # 半透明背景（关键：WA_TranslucentBackground）
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setStyleSheet(f"background-color: transparent;")
@@ -583,7 +583,7 @@ def main():
     # 锁定（钉死不可拖，带勾选状态）
     a_lock = menu.addAction("钉死位置")
     a_lock.setCheckable(True)
-    a_lock.setChecked(win._locked)
+    a_lock.setChecked(win._locked)  # 默认 True (钉死)
     a_lock.triggered.connect(win._toggle_lock)
     win._lock_action = a_lock  # 状态变化时更新勾选
 

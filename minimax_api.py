@@ -99,17 +99,17 @@ def parse_usage(raw: dict) -> dict:
 def format_remaining(seconds: int) -> str:
     """倒计时转人类可读（用空格分隔好看）
     < 1m   → 'Xs' / 'Xm'
-    < 48h  → 'Xh Ym'
-    >= 48h → 'Xd Yh Zm'（省略末尾 0 段，空格分隔）
+    < 24h  → 'Xh Ym'
+    >= 24h → 'Xd Yh Zm'（超过 24 小时就进位到天）
     """
     if seconds <= 0:
         return "0s"
     h, rem = divmod(seconds, 3600)
     m, s = divmod(rem, 60)
-    if h >= 48:
+    if h >= 24:
         d = h // 24
         rh = h % 24
-        parts = [f"{d}d"]
+        parts = [f"{d}D"]
         if rh > 0:
             parts.append(f"{rh}h")
         if m > 0:
