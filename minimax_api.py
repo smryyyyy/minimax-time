@@ -1,9 +1,11 @@
 """MiniMax 用量查询 API 客户端
-按 D:/Users/16195/.hermes-web-ui/upload/default/6c10efb709d66abf.md 规范实现。
+
+接口：https://www.minimaxi.com/backend/account/token_plan/remains_percent
+认证：只有 _token cookie 是必需的（2026-10-20 实测，见 fetch_usage 的 docstring）
+业务错误：HTTP 200 + body.base_resp.status_code，见 _base_error
 """
 import time
 import requests
-from typing import Optional
 
 API_URL = "https://www.minimaxi.com/backend/account/token_plan/remains_percent"
 
@@ -20,24 +22,29 @@ class FetchError(Exception):
     pass
 
 
-def fetch_usage(token: str, session: str, group_id: str) -> dict:
-    """拉一次用量数据。返回原始 JSON dict。失败抛 FetchError。"""
-    if not (token and session and group_id):
-        raise FetchError("配置缺失：token / session / group_id 任一为空")
-    if token.startswith("PASTE_") or session.startswith("PASTE_") or group_id.startswith("PASTE_"):
-        raise FetchError("配置未填写：请编辑 config.toml 填入真实 cookie 值")
+class AuthError(FetchError):
+    """token 失效或无权限（接口返回 base_resp.status_code = 1016）。
 
+    继承 FetchError，所以老的 except FetchError 照样能兜住；
+    调用方可以专门捕这个类型去做自动续期。"""
+
+
+def _base_error(data: dict):
+    """MiniMax 用 HTTP 200 + base_resp.status_code 表达业务错误。
+    返回 (code, msg)；没有错误返回 None。"""
+    base = data.get("base_resp")
+    if not isinstance(base, dict):
+        return None
+    code = base.get("status_code")
+    if code in (None, 0):
+        return None
+    return code, base.get("status_msg") or ""
+
+
+def _request(cookies: dict, headers: dict) -> dict:
+    """发一次请求并解析 JSON。HTTP/网络/非 JSON 错误统一抛 FetchError。"""
     try:
-        r = requests.get(
-            API_URL,
-            cookies={
-                "_token": token,
-                "HERTZ-SESSION": session,
-                "minimax_group_id_v2": group_id,
-            },
-            headers={**HEADERS_TEMPLATE, "x-group-id": group_id},
-            timeout=10,
-        )
+        r = requests.get(API_URL, cookies=cookies, headers=headers, timeout=10)
     except requests.RequestException as e:
         raise FetchError(f"网络错误：{e}") from e
 
@@ -48,6 +55,47 @@ def fetch_usage(token: str, session: str, group_id: str) -> dict:
         return r.json()
     except ValueError as e:
         raise FetchError(f"返回非 JSON：{r.text[:200]}") from e
+
+
+def fetch_usage(token: str, group_id: str = "") -> dict:
+    """拉一次用量数据。返回原始 JSON dict。失败抛 FetchError。
+
+    实测（2026-10-20，remains_percent 接口）：只有 _token 是必需的。
+    - minimax_group_id_v2 cookie：不发也行，服务端能从 _token 推断所属团队
+    - x-group-id 头：可选；一旦发就必须正确（填错返回 1003 not a member of this group）
+    """
+    if not token:
+        raise FetchError("配置缺失：_token 为空")
+    if token.startswith("PASTE_"):
+        raise FetchError("配置未填写：请在设置里填入 _token 的真实值")
+
+    cookies = {"_token": token}
+    if group_id:
+        cookies["minimax_group_id_v2"] = group_id
+
+    headers = {**HEADERS_TEMPLATE}
+    if group_id:
+        headers["x-group-id"] = group_id
+
+    data = _request(cookies, headers)
+    err = _base_error(data)
+
+    if err and err[0] == 1003 and group_id:
+        # group_id 填错了：退回不带 x-group-id 再试一次，服务端会从 _token 推断团队
+        cookies.pop("minimax_group_id_v2", None)
+        headers.pop("x-group-id", None)
+        data = _request(cookies, headers)
+        err = _base_error(data)
+
+    if err:
+        code, msg = err
+        if code == 1016:
+            # token 失效：HTTP 200 + base_resp.status_code=1016（invalid api key）
+            # 抛 AuthError，调用方可以据此触发自动续期
+            raise AuthError(f"token 已失效（{code}）：{msg or 'invalid api key'}（可自动续期）")
+        raise FetchError(f"接口拒绝（{code}）：{msg}" if msg else f"接口拒绝（{code}）")
+
+    return data
 
 
 def parse_usage(raw: dict) -> dict:
