@@ -23,8 +23,37 @@ $ERR_FILE   = Join-Path $HERE 'monitor_err.log'
 $SCRIPT     = Join-Path $HERE 'monitor.py'
 $CONFIG     = Join-Path $HERE 'config.toml'
 
-# fallback: pythonw 不存在就用 python
-if (-not (Test-Path $PYTHONW)) { $PYTHONW = $PYEXE }
+# 选一个真的装了 PySide6 的 pythonw：PATH 上的 python 可能来自别的 venv（缺依赖）
+# 可用环境变量 MINIMAX_TIME_PYTHON 指定 python.exe / pythonw.exe 的完整路径，跳过自动探测
+$PY_CANDIDATES = @()
+if ($env:MINIMAX_TIME_PYTHON) { $PY_CANDIDATES += $env:MINIMAX_TIME_PYTHON }
+$_cmd = Get-Command $PYEXE -ErrorAction SilentlyContinue
+if ($_cmd) { $PY_CANDIDATES += $_cmd.Source }
+$_py = Get-Command 'py.exe' -ErrorAction SilentlyContinue
+if ($_py) {
+    # py -0p 每行最后就是该解释器的 exe 路径（3.15 / 3.13 / uv 的 Astral 条目都适用）
+    foreach ($_line in (& $_py.Source -0p 2>$null)) {
+        if ($_line -match '(\S+\.exe)\s*$') {
+            $PY_CANDIDATES += $Matches[1]
+        }
+    }
+}
+$PYTHONW = $PYEXE
+$PY_FOUND = $false
+foreach ($_exe in ($PY_CANDIDATES | Select-Object -Unique)) {
+    if (-not $_exe -or -not (Test-Path -LiteralPath $_exe -PathType Leaf)) { continue }
+    # -P：不把当前目录加进 sys.path（避免目录里同名模块污染），但保留 --user site-packages
+    & $_exe -P -c "import PySide6" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        $_w = Join-Path (Split-Path -Parent $_exe) 'pythonw.exe'
+        if (Test-Path -LiteralPath $_w) { $PYTHONW = $_w } else { $PYTHONW = $_exe }
+        $PY_FOUND = $true
+        break
+    }
+}
+if (-not $PY_FOUND) {
+    Write-Host "[警告] 没有找到装了 PySide6 的 Python；可设置环境变量 MINIMAX_TIME_PYTHON 指向 pythonw.exe 的完整路径" -ForegroundColor Yellow
+}
 
 # ============== 工具函数 ==============
 function Write-Log {
@@ -93,7 +122,7 @@ function Start-Monitor {
     }
     if (-not (Test-Path $CONFIG)) {
         Write-Log "[错误] 缺少 $CONFIG" Red
-        Write-Host "    请将 config.toml.example 复制为 config.toml 并填入 cookie" -ForegroundColor DarkGray
+        Write-Host "    请将 config.toml.example 复制为 config.toml 并填入 M Plan 订阅 Key" -ForegroundColor DarkGray
         Wait-Key
         return
     }

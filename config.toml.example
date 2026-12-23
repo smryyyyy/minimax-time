@@ -1,21 +1,10 @@
 # MiniMax 监控浮窗 - 配置文件
 # 复制为 config.toml 并填入真实值
-# 从浏览器 https://www.minimaxi.com/ 登录后 F12 取 cookie
+# M Plan 订阅 Key 获取：https://platform.minimax.cn/ → 套餐详情 → 复制订阅 Key
 
 [api]
-# JWT token（_token cookie 的 value）—— 唯一必填项
-# 支持自动续期，不用手动换：
-#   - 每次启动自动续期一次（后台线程，不影响启动速度）
-#   - 拉用量时遇到 token 失效（接口返回 1016 invalid api key）自动续期，并用新 token 重试一次
-#   - 托盘右键「立即续期」可以随时手动续
-# 续期走国际站 agent.minimaxi.com（国内站 agent.minimax.cn 同样支持，默认国际站）
-# 续期成功后新 token 会自动写回本文件，写之前先留一份备份 config.toml.bak-YYYYMMDD-HHMMSS
-# 续期不会顶掉旧 token，新旧两个 token 在过期前都有效
-token = "PASTE_YOUR__TOKEN_COOKIE_VALUE_HERE"
-
-# 团队 ID（minimax_group_id_v2 cookie 的 value）—— 可留空
-# 留空时服务端从 _token 自动推断所属团队；填错会退回自动推断
-group_id = ""
+# M Plan 订阅 Key（platform.minimax.cn → 套餐详情 → 复制订阅 Key）
+api_key = "PASTE_YOUR_M_PLAN_SUBSCRIPTION_KEY_HERE"
 
 [ui]
 # 刷新间隔（秒），最少 30 秒，别太频繁

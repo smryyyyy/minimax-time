@@ -14,7 +14,7 @@ monitor_err.log
 _test_in.txt
 *.tmp
 
-# 自动续期写回 config.toml 时产生的备份与临时文件
+# 写回 config.toml 时产生的备份与临时文件
 config.toml.bak-*
 config.toml.tmp-*
 
